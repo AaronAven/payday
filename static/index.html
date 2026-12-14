@@ -1,0 +1,897 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Payday">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#faf8f5">
+<script>
+  // Appearance: 'system' (default), 'light' or 'dark' — saved per device. Runs before paint to avoid a flash.
+  (function () {
+    const mq = matchMedia('(prefers-color-scheme: dark)');
+    window.applyTheme = () => {
+      const pref = localStorage.getItem('theme') || 'system';
+      const dark = pref === 'dark' || (pref === 'system' && mq.matches);
+      document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+      document.querySelector('meta[name=theme-color]').content = dark ? '#000000' : '#faf8f5';
+    };
+    mq.addEventListener('change', applyTheme);
+    applyTheme();
+  })();
+</script>
+<title>Payday</title>
+<link rel="icon" type="image/png" href="/favicon.png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="manifest" href="/manifest.webmanifest">
+<style>
+  :root {
+    color-scheme: light;
+    --bg: #faf8f5; --card: #fff; --ink: #1d1d1f; --muted: #6e6e73; --line: #e6e2dc;
+    --bill: #d6322c; --pay: #3a9e48; --rent: #1f6fd1; --accent: #1d1d1f; --on-accent: #fff;
+    --input: #fff; --nav-bg: rgba(255,255,255,.96); --chip: #f4f1ec; --chip2: #ece8e1; --pill: #f0ede8;
+    --pill-up: #fde8e7; --sel: #fff7e0; --faded: #b5b5b5; --bar: #4a6fa5; --bar-hover: #2f4f80;
+    --nav-h: 58px;
+  }
+  :root[data-theme=dark] {
+    color-scheme: dark;
+    --bg: #000; --card: #1c1c1e; --ink: #f5f5f7; --muted: #98989f; --line: #38383a;
+    --bill: #ff6961; --pay: #30d158; --rent: #4ea1ff; --accent: #f5f5f7; --on-accent: #000;
+    --input: #2c2c2e; --nav-bg: rgba(22,22,24,.94); --chip: #2c2c2e; --chip2: #3a3a3c; --pill: #2c2c2e;
+    --pill-up: #3d1e1c; --sel: #3a3220; --faded: #5c5c60; --bar: #7ea6e0; --bar-hover: #a9c4ee;
+  }
+  /* Text follows the iPhone's Settings → Display → Text Size (sizes are in rem; 1rem = 17px at the default size) */
+  html { font-size: 17px; }
+  @media (hover: none) and (pointer: coarse) { @supports (font: -apple-system-body) { html { font: -apple-system-body; } } }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; background: var(--bg); }
+  body { font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif; font-size: .882rem; line-height: 1.4;
+         color: var(--ink); padding-bottom: calc(var(--nav-h) + env(safe-area-inset-bottom) + 12px); }
+  header { position: sticky; top: 0; z-index: 5; background: var(--bg);
+           padding: calc(4px + env(safe-area-inset-top)) 12px 2px; display: flex; align-items: center; gap: 10px; }
+  header .grow { flex: 1; }
+  .wm { height: 46px; margin-left: -6px; display: block; }
+  :root[data-theme=dark] .wm.light, :root:not([data-theme=dark]) .wm.dark { display: none; }
+  header .today { border: 0; background: var(--accent); color: var(--on-accent); font: 600 .824rem/1 inherit; font-family: inherit;
+                  padding: 9px 14px; border-radius: 99px; }
+  header .gear { border: 1px solid var(--line); background: var(--card); color: var(--ink); width: 38px; height: 38px; border-radius: 99px;
+                 font-size: 1.1rem; line-height: 1; padding: 0; }
+  [hidden] { display: none !important; }
+  main { max-width: 760px; margin: 0 auto; padding: 0 12px; }
+  nav { position: fixed; bottom: 0; left: 0; right: 0; z-index: 10; display: flex; background: var(--nav-bg);
+        backdrop-filter: blur(10px); border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom); }
+  nav button { flex: 1; height: var(--nav-h); border: 0; background: none; font-size: 11px; color: var(--muted); font-family: inherit; }
+  nav button span { display: block; font-size: 21px; line-height: 1.2; }
+  nav button.on { color: var(--ink); font-weight: 600; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 14px; margin: 10px 0; }
+  .row { display: flex; align-items: center; gap: 10px; padding: 9px 0; border-bottom: 1px solid var(--line); }
+  .row:last-child { border-bottom: 0; }
+  .row .grow { flex: 1; min-width: 0; }
+  .hold { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+  .sub { color: var(--muted); font-size: .706rem; }
+  .note { color: var(--muted); font-size: .706rem; font-style: italic; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+  .amt { font-variant-numeric: tabular-nums; font-weight: 600; white-space: nowrap; }
+  .muted { color: var(--muted); }
+  .small { font-size: .706rem; }
+  h2 { font-size: .765rem; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 18px 4px 4px;
+       display: flex; align-items: baseline; gap: 8px; }
+  h2 .right { margin-left: auto; text-transform: none; letter-spacing: 0; }
+  h2 button.link { border: 0; background: none; color: var(--pay); font: 600 .765rem/1 inherit; font-family: inherit; padding: 0; }
+  h2 select { font: 600 .765rem inherit; font-family: inherit; color: var(--ink); background: none; border: 0; text-align: right; }
+  input[type=checkbox] { width: 22px; height: 22px; accent-color: var(--pay); flex: none; margin: 0; }
+  .done .grow, .done .amt { color: var(--muted); text-decoration: line-through; }
+  button.btn, a.btn, label.btn { border: 1px solid var(--line); background: var(--input); border-radius: 10px; padding: 9px 13px; font: inherit;
+                                 color: var(--ink); text-decoration: none; display: inline-block; cursor: pointer; }
+  button.primary { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+  button.danger { color: var(--bill); }
+  .navbar { display: flex; align-items: center; justify-content: space-between; height: 40px; }
+  .navbar button { border: 0; background: none; font-size: 26px; padding: 0 14px; color: var(--ink); height: 40px; }
+  .navbar b { font-size: 1rem; }
+  /* payday summary card: arrows inside, swipe to change payday */
+  .hero { display: flex; align-items: center; padding: 14px 4px; touch-action: pan-y; }
+  .hero .arrow { border: 0; background: none; color: var(--muted); font-size: 30px; width: 40px; height: 60px; flex: none; padding: 0; }
+  .hero .mid { flex: 1; text-align: center; min-width: 0; }
+  .hero .label { color: var(--pay); font-weight: 700; letter-spacing: .08em; font-size: .765rem; }
+  .hero .date { font-size: 1.15rem; font-weight: 600; }
+  .hero .when { color: var(--muted); font-size: .765rem; }
+  .hero .big { font-size: 2.824rem; font-weight: 700; color: var(--bill); font-variant-numeric: tabular-nums; margin-top: 2px; line-height: 1.15; }
+  .hero .progress { color: var(--muted); font-size: .765rem; }
+  .hint { color: var(--muted); font-size: .706rem; margin: -2px 4px 0; }
+  .logo { width: 30px; height: 30px; border-radius: 8px; flex: none; object-fit: contain; background: #fff;
+          border: 1px solid var(--line); display: inline-flex; align-items: center; justify-content: center;
+          font-size: 17px; line-height: 1; overflow: hidden; vertical-align: middle; }
+  .logo.emoji { background: var(--chip); border-color: transparent; }
+  .logo.letter { background: var(--chip2); border-color: transparent; color: var(--muted); font-weight: 700; font-size: 14px; }
+  .logo.big { width: 34px; height: 34px; border-radius: 9px; }
+  .logo.tiny { width: 16px; height: 16px; border-radius: 4px; font-size: 10px; margin-right: 3px; }
+  .logo.mini { width: 12px; height: 12px; border-radius: 3px; font-size: 8px; margin-right: 2px; border: 0; vertical-align: -1px; }
+  .logo.letter.mini, .logo.letter.tiny { font-size: 8px; }
+  .done .logo { opacity: .45; }
+  .cal .icons { display: flex; flex-wrap: wrap; gap: 3px; margin-top: 3px; }
+  .cal .icons .paid { opacity: .35; filter: grayscale(1); }
+  .logo.calic { width: 20px; height: 20px; border-radius: 5px; font-size: 12px; }
+  .logo.letter.calic { font-size: 10px; }
+  .pill { font-size: .647rem; padding: 2px 7px; border-radius: 99px; background: var(--pill); color: var(--muted); white-space: nowrap; }
+  .pill.up { background: var(--pill-up); color: var(--bill); font-weight: 600; }
+  /* full-screen calendar (day cells keep fixed small text: they're a fixed-size grid) */
+  .calscreen { display: flex; flex-direction: column; }
+  .dows { display: grid; grid-template-columns: repeat(7, 1fr); gap: 3px; }
+  .dows div { text-align: center; font-size: 11px; color: var(--muted); padding: 2px 0 4px; }
+  .cal { flex: 1; display: grid; grid-template-columns: repeat(7, 1fr); gap: 3px; min-height: 0; }
+  .cal .day { background: var(--card); border: 1px solid var(--line); border-radius: 7px; padding: 3px 3px 2px; font-size: 10px;
+              line-height: 1.25; overflow: hidden; min-width: 0; cursor: pointer; }
+  .cal .day.out { background: transparent; border-color: transparent; cursor: default; }
+  .cal .day.today { border: 2px solid var(--ink); }
+  .cal .day.sel { background: var(--sel); }
+  .cal .n { font-weight: 600; font-size: 12px; color: var(--muted); }
+  .cal .today .n { color: var(--ink); }
+  .cal .b, .cal .e { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .cal .p { color: var(--pay); font-weight: 800; font-size: 9px; letter-spacing: -.02em; }
+  .cal .e { color: var(--rent); font-weight: 700; }
+  .cal .e.done { color: var(--faded); }
+  .monthsum { display: flex; justify-content: space-between; font-size: .706rem; color: var(--muted); padding: 6px 2px 0; }
+  /* forms */
+  form.edit { display: grid; gap: 10px; }
+  form.edit label { display: grid; gap: 4px; font-size: .706rem; color: var(--muted); }
+  form.edit label.check { display: flex; align-items: center; gap: 10px; color: var(--ink); font-size: .824rem; }
+  form.edit input:not([type=checkbox]):not([type=file]), form.edit select, form.edit textarea {
+    font: inherit; font-size: max(16px, .941rem); padding: 9px 10px; border: 1px solid var(--line); border-radius: 10px;
+    background: var(--input); color: var(--ink); width: 100%; min-width: 0; }
+  form.edit textarea { resize: vertical; min-height: 44px; }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .actions { display: flex; gap: 8px; flex-wrap: wrap; }
+  dialog { background: var(--card); color: var(--ink); border: 0; border-radius: 16px; padding: 18px; width: min(440px, 94vw);
+           max-height: 88vh; overflow: auto; }
+  dialog::backdrop { background: rgba(0,0,0,.45); }
+  dialog h3 { margin: 0 0 12px; }
+  dialog h4 { margin: 16px 0 6px; font-size: .765rem; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+  .sheet { display: grid; gap: 8px; }
+  .sheet .btn { text-align: left; }
+  .seg { display: flex; background: var(--chip); border-radius: 10px; padding: 3px; gap: 3px; }
+  .seg button { flex: 1; border: 0; background: none; color: var(--ink); font: inherit; font-size: .824rem; padding: 8px 0; border-radius: 8px; }
+  .seg button.on { background: var(--card); font-weight: 600; box-shadow: 0 1px 3px rgba(0,0,0,.18); }
+  code.url { display: block; padding: 8px 10px; background: var(--chip); border-radius: 8px; font-size: .706rem; word-break: break-all; margin: 6px 0; }
+  /* year chart */
+  .bars { display: flex; align-items: flex-end; gap: 6px; height: 150px; padding: 8px 4px 0; border-bottom: 1px solid var(--line); }
+  .bars .col { flex: 1; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; height: 100%; position: relative; }
+  .bars .bar { width: 70%; max-width: 26px; background: var(--bar); border-radius: 4px 4px 0 0; }
+  .bars .col:hover .bar, .bars .col:active .bar { background: var(--bar-hover); }
+  .bars .tip { position: absolute; bottom: calc(100% + 4px); background: var(--ink); color: var(--bg); font-size: 11px; padding: 4px 6px;
+               border-radius: 6px; white-space: nowrap; display: none; z-index: 2; }
+  .bars .col:hover .tip, .bars .col:active .tip { display: block; }
+  .xlab { display: flex; gap: 6px; padding: 4px; }
+  .xlab div { flex: 1; text-align: center; font-size: 10px; color: var(--muted); }
+  table { width: 100%; border-collapse: collapse; font-size: .765rem; font-variant-numeric: tabular-nums; }
+  td, th { padding: 6px 4px; border-bottom: 1px solid var(--line); text-align: right; }
+  td:first-child, th:first-child { text-align: left; }
+  th { color: var(--muted); font-weight: 500; font-size: .706rem; }
+  .err { position: fixed; top: calc(10px + env(safe-area-inset-top)); left: 10px; right: 10px; background: var(--bill); color: #fff;
+         padding: 10px; border-radius: 10px; z-index: 20; }
+  /* "Rent moved · Undo" */
+  .toast { position: fixed; left: 16px; right: 16px; bottom: calc(var(--nav-h) + env(safe-area-inset-bottom) + 14px); z-index: 15;
+           max-width: 520px; margin: 0 auto; display: flex; align-items: center; gap: 12px; background: var(--ink); color: var(--bg);
+           padding: 12px 16px; border-radius: 99px; box-shadow: 0 6px 20px rgba(0,0,0,.25); font-size: .882rem; }
+  .toast span { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .toast button { border: 0; background: none; color: inherit; font: 700 .882rem inherit; font-family: inherit; padding: 0; }
+</style>
+</head>
+<body>
+<header>
+  <img class="wm light" src="/wordmark.svg" alt="Payday"><img class="wm dark" src="/wordmark-dark.svg" alt="Payday">
+  <span class="grow"></span>
+  <button class="today" id="todayBtn" hidden>Today</button>
+  <button class="gear" id="gearBtn" hidden aria-label="Settings">⚙︎</button>
+</header>
+<main id="view"></main>
+<nav>
+  <button data-tab="payday"><span>💸</span>Payday</button>
+  <button data-tab="calendar"><span>📅</span>Calendar</button>
+  <button data-tab="bills"><span>🧾</span>Bills</button>
+  <button data-tab="year"><span>📈</span>Year</button>
+</nav>
+<div class="toast" id="toast" hidden><span></span><button>Undo</button></div>
+<dialog id="dlg"></dialog>
+
+<script>
+const $ = (s, el = document) => el.querySelector(s);
+const view = $('#view'), dlg = $('#dlg');
+const money = (n, dp) => {
+  const v = Number(n || 0);
+  const d = dp ?? (Math.round(v) === v ? 0 : 2);
+  return '$' + v.toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d });
+};
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const parse = s => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
+const today = () => iso(new Date());
+const fmt = (s, opts = { weekday: 'short', month: 'short', day: 'numeric' }) => parse(s).toLocaleDateString('en-US', opts);
+const num = v => parseFloat(String(v).replace(/[$,]/g, ''));
+const plain = v => String(Math.round(v * 100) / 100);
+const noteHtml = n => n ? `<div class="note">📝 ${esc(n)}</div>` : '';
+const catName = c => c.length <= 2 ? c.toUpperCase() : c[0].toUpperCase() + c.slice(1);
+const holdWord = matchMedia('(hover: none)').matches ? 'Press and hold' : 'Right-click';
+// a logo is a website (cached icon) or an emoji; falls back to the first letter of the name
+function logo(l, name, cls = '') {
+  if (l && /^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(l))
+    return `<img class="logo ${cls}" src="/logos/${l}.png" alt="" data-n="${esc(name)}" onerror="logoFail(this)">`;
+  if (l) return `<span class="logo emoji ${cls}">${esc(l)}</span>`;
+  return `<span class="logo letter ${cls}">${esc((name || '?').trim()[0]?.toUpperCase() || '?')}</span>`;
+}
+window.logoFail = img => {
+  const s = document.createElement('span');
+  s.className = img.className + ' letter'; s.textContent = (img.dataset.n || '?')[0].toUpperCase();
+  img.replaceWith(s);
+};
+
+async function get(path) {
+  const r = await fetch(path); const j = await r.json();
+  if (!r.ok) throw new Error(j.error || r.statusText); return j;
+}
+async function post(action, body) {
+  const r = await fetch('/api/' + action, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  const j = await r.json(); if (!r.ok) throw new Error(j.error || r.statusText); return j;
+}
+function showError(e) {
+  const d = document.createElement('div'); d.className = 'err'; d.textContent = e.message || e;
+  document.body.append(d); setTimeout(() => d.remove(), 4000);
+}
+
+// "Rent moved · Undo" for a few seconds after every tick
+let toastTimer;
+function toast(msg, undo) {
+  const t = $('#toast');
+  t.querySelector('span').textContent = msg;
+  t.querySelector('button').onclick = async () => {
+    t.hidden = true;
+    try { await undo(); await rerender(); } catch (e) { showError(e); }
+  };
+  t.hidden = false;
+  navigator.vibrate?.(10);
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.hidden = true, 4000);
+}
+
+// press-and-hold (or right-click) on a row opens its menu instead of ticking it
+function onHold(el, cb) {
+  let timer, x0 = 0, y0 = 0, fired = false;
+  const stop = () => clearTimeout(timer);
+  el.classList.add('hold');
+  el.addEventListener('pointerdown', e => {
+    if (e.button !== 0) return;
+    fired = false; x0 = e.clientX; y0 = e.clientY;
+    timer = setTimeout(() => { fired = true; navigator.vibrate?.(10); cb(); }, 500);
+  });
+  el.addEventListener('pointermove', e => { if (Math.hypot(e.clientX - x0, e.clientY - y0) > 10) stop(); });
+  ['pointerup', 'pointercancel', 'pointerleave'].forEach(n => el.addEventListener(n, stop));
+  el.addEventListener('click', e => { if (fired) { e.preventDefault(); e.stopPropagation(); fired = false; } }, true);
+  el.addEventListener('contextmenu', e => { e.preventDefault(); stop(); cb(); });
+}
+
+function openDialog(html) {
+  dlg.onclose = null;
+  dlg.innerHTML = html;
+  if (!dlg.open) dlg.showModal();
+  document.activeElement?.blur();
+}
+function actionSheet(title, actions) {
+  openDialog(`<h3>${title}</h3><div class="sheet">
+    ${actions.map((a, i) => `<button class="btn ${a.danger ? 'danger' : ''}" data-i="${i}">${a.label}</button>`).join('')}
+    <button class="btn" data-i="-1">Cancel</button></div>`);
+  dlg.querySelectorAll('[data-i]').forEach(b => b.onclick = () => {
+    const a = actions[+b.dataset.i]; dlg.close();
+    if (a) Promise.resolve(a.run()).catch(showError);
+  });
+}
+function amountPrompt(title, message, initial, save) {
+  openDialog(`<h3>${title}</h3><form class="edit" method="dialog">
+    <div class="small muted">${message}</div>
+    <label>Amount<input name="amount" required inputmode="decimal" value="${plain(initial)}"></label>
+    <div class="actions"><button class="btn primary" value="save">Save</button><button class="btn" value="cancel" formnovalidate>Cancel</button></div>
+  </form>`);
+  const f = $('form', dlg);
+  setTimeout(() => f.amount.select(), 50);
+  dlg.onclose = async () => {
+    const v = num(f.amount.value);
+    if (dlg.returnValue === 'save' && !isNaN(v)) { try { await save(v); await rerender(); } catch (e) { showError(e); } }
+  };
+}
+
+let config = null;
+const eventsCache = {};
+async function loadConfig() { config = await get('/api/config'); }
+const state = { tab: 'payday', payday: null, follow: true, month: today().slice(0, 7), selDay: null, year: new Date().getFullYear(),
+                sort: (() => { try { return localStorage.getItem('billSort') || 'date'; } catch { return 'date'; } })() };
+const rerender = () => tabs[state.tab]();
+
+// ---------------- Payday ----------------
+async function renderPayday() {
+  const c = await get('/api/payday' + (state.payday ? `?date=${state.payday}` : ''));
+  state.payday = c.payday;
+  c.events.forEach(e => eventsCache[e.id] = e);
+  // one-offs added to Bills appear as bill lines; keep them editable
+  c.bills.filter(b => b.event_id).forEach(b => eventsCache[b.event_id] = { id: b.event_id, title: b.name, date: b.due, amount: b.amount,
+    in_bills: 1, logo: b.logo === '📌' ? '' : b.logo, note: b.note, done: b.paid && !b.auto });
+  const doneCount = c.lines.filter(l => l.done).length;
+  const doneAmt = c.lines.filter(l => l.done).reduce((a, l) => a + l.amount, 0);
+  const groups = {};
+  c.lines.forEach(l => (groups[l.account || 'Other'] ??= { logo: l.account_logo, lines: [] }).lines.push(l));
+  const endDay = iso(new Date(parse(c.next).getTime() - 864e5));
+  const label = c.is_current ? (c.days_until === 0 ? 'PAYDAY IS TODAY' : 'NEXT PAYDAY') : (c.days_until < 0 ? 'PAST PAYDAY' : 'UPCOMING PAYDAY');
+  const when = c.days_until === 0 ? '' : c.days_until === 1 ? 'tomorrow' : c.days_until > 0 ? `in ${c.days_until} days` : `${-c.days_until} days ago`;
+  $('#todayBtn').hidden = c.is_current;
+
+  view.innerHTML = `
+    <div class="card hero" id="hero">
+      <button class="arrow" id="prev" aria-label="Previous payday">‹</button>
+      <div class="mid">
+        <div class="label" style="color:${c.is_current ? 'var(--pay)' : 'var(--muted)'}">${label}</div>
+        <div class="date">${fmt(c.payday, { weekday: 'long', month: 'long', day: 'numeric' })}</div>
+        ${when ? `<div class="when">${when}</div>` : ''}
+        <div class="big">${money(c.total)}</div>
+        <div class="progress">${doneCount}/${c.lines.length} moved · ${money(doneAmt)} of ${money(c.total)}</div>
+      </div>
+      <button class="arrow" id="next" aria-label="Next payday">›</button>
+    </div>
+    <h2>Move money ${doneCount < c.lines.length ? '<span class="right"><button class="link" id="markAll">✓ Mark all moved</button></span>' : ''}</h2>
+    ${Object.entries(groups).map(([acct, g]) => `
+      <div class="card">
+        <div class="row" style="padding-top:0">${logo(g.logo, acct, 'big')}<b class="grow" style="font-size:1rem">${esc(acct)}</b>
+          <span class="amt">${money(g.lines.reduce((a, l) => a + l.amount, 0))}</span></div>
+        ${g.lines.map(l => `
+          <label class="row ${l.done ? 'done' : ''}" data-line="${l.transfer_id}">
+            <input type="checkbox" data-transfer="${l.transfer_id}" ${l.done ? 'checked' : ''}>
+            ${logo(l.logo, l.name)}
+            <span class="grow">${esc(l.name)}${l.goal_id ? `<div class="sub">Saving up · ${l.idx} of ${l.of} · for ${fmt(l.goal_due)}</div>` : ''}${l.transfer_id === 0 ? `<div class="sub">${c.bills.filter(b => b.amount && !b.from_savings).length} below</div>` : ''}</span>
+            <span class="amt">${money(l.amount)}</span>
+          </label>`).join('')}
+      </div>`).join('')}
+    <div class="hint">${holdWord} a line to record a different amount.</div>
+    <h2>Bills ${fmt(c.payday, { month: 'short', day: 'numeric' })} – ${fmt(endDay, { month: 'short', day: 'numeric' })} · ${money(c.bills_total)}</h2>
+    <div class="card">
+      ${c.bills.length ? c.bills.map(billRow).join('') : '<div class="muted">No bills this period 🎉</div>'}
+      <div class="actions" style="margin-top:10px"><button class="btn" id="saveUp">🎯 Save up for something</button></div>
+    </div>
+    ${c.events.length ? `<h2>Also this period</h2><div class="card">${c.events.map(eventRow).join('')}</div>` : ''}
+  `;
+  const go = p => { state.payday = p; state.follow = false; renderPayday().catch(showError); };
+  $('#prev').onclick = () => go(c.prev);
+  $('#next').onclick = () => go(c.next);
+  swipe($('#hero'), dir => go(dir > 0 ? c.prev : c.next));
+  const line = id => c.lines.find(l => l.transfer_id === id);
+  const setMoved = (l, amount) => post('set_moved', { payday: c.payday, transfer_id: l.transfer_id, amount });
+  view.querySelectorAll('[data-transfer]').forEach(cb => cb.onchange = async () => {
+    const l = line(+cb.dataset.transfer);
+    try {
+      await setMoved(l, cb.checked ? l.amount : null);
+      toast(`${l.name} ${cb.checked ? 'moved' : 'unticked'}`, () => setMoved(l, l.done ? l.amount : null));
+    } catch (e) { showError(e); }
+    renderPayday().catch(showError);
+  });
+  view.querySelectorAll('[data-line]').forEach(row => onHold(row, () => {
+    const l = line(+row.dataset.line);
+    actionSheet(esc(l.name), [
+      { label: l.done ? '☐ Not moved' : '☑︎ Mark as moved', run: async () => {
+        await setMoved(l, l.done ? null : l.amount);
+        toast(`${l.name} ${l.done ? 'unticked' : 'moved'}`, () => setMoved(l, l.done ? l.amount : null));
+        await renderPayday();
+      } },
+      { label: '✎ Moved a different amount…', run: () => amountPrompt(`${esc(l.name)} on ${fmt(c.payday, { month: 'short', day: 'numeric' })}`,
+          'How much did you actually move? Only this payday changes.', l.amount, async v => {
+            await setMoved(l, v);
+            toast(`${l.name}: ${money(v)} moved`, () => setMoved(l, l.done ? l.amount : null));
+          }) },
+    ]);
+  }));
+  if ($('#markAll')) $('#markAll').onclick = async () => {
+    const todo = c.lines.filter(l => !l.done);
+    try {
+      await post('set_moved_batch', { payday: c.payday, items: todo.map(l => ({ transfer_id: l.transfer_id, amount: l.amount })) });
+      toast(`Marked ${todo.length} moved`, () => post('set_moved_batch', { payday: c.payday, items: todo.map(l => ({ transfer_id: l.transfer_id, amount: null })) }));
+    } catch (e) { showError(e); }
+    renderPayday().catch(showError);
+  };
+  $('#saveUp').onclick = () => goalDialog({}, renderPayday);
+  wireRows(c.bills, renderPayday);
+}
+
+// horizontal swipe on an element: dir > 0 = swiped right (go back), < 0 = swiped left (go forward)
+function swipe(el, cb) {
+  let x0 = null, y0 = 0;
+  el.addEventListener('touchstart', e => { x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; }, { passive: true });
+  el.addEventListener('touchend', e => {
+    if (x0 === null) return;
+    const dx = e.changedTouches[0].clientX - x0, dy = e.changedTouches[0].clientY - y0;
+    x0 = null;
+    if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy) * 1.5) cb(dx);
+  });
+}
+
+function billRow(b) {
+  if (b.event_id) return `<div class="row ${b.paid ? 'done' : ''}">
+    <input type="checkbox" data-event="${b.event_id}" ${b.paid ? 'checked' : ''} ${b.auto ? 'disabled' : ''}>
+    ${logo(b.logo, b.name)}
+    <span class="grow" data-editevent="${b.event_id}" style="cursor:pointer">${esc(b.name)}<div class="sub">${fmt(b.due)} · one-off · tap to edit</div>${noteHtml(eventsCache[b.event_id]?.note)}</span>
+    <span class="amt" style="color:${b.paid ? '' : 'var(--bill)'}">${money(b.amount)}</span></div>`;
+  return `<label class="row ${b.paid ? 'done' : ''}" data-billrow="${b.bill_id}|${b.due}">
+    <input type="checkbox" data-bill="${b.bill_id}" data-due="${b.due}" ${b.paid ? 'checked' : ''} ${b.auto ? 'disabled' : ''}>
+    ${logo(b.logo, b.name)}
+    <span class="grow">${esc(b.name)}<div class="sub">${fmt(b.due)}${b.from_savings ? ' · paid from savings, not in Bills' : ''}${b.usual != null ? ` · usually ${money(b.usual)}` : ''}</div></span>
+    <span class="amt" style="color:${b.paid || b.from_savings ? 'var(--muted)' : 'var(--bill)'}">${b.amount ? money(b.amount) : ''}</span></label>`;
+}
+function eventRow(e) {
+  return `<div class="row ${e.done ? 'done' : ''}">
+    <input type="checkbox" data-event="${e.id}" ${e.done ? 'checked' : ''}>
+    ${logo(e.logo || '📌', e.title)}
+    <span class="grow" data-editevent="${e.id}" style="cursor:pointer">${esc(e.title)}<div class="sub">${fmt(e.date)}${e.in_bills ? ' · in Bills' : ''} · tap to edit</div>${noteHtml(e.note)}</span>
+    <span class="amt" style="color:var(--rent)">${e.amount != null ? money(e.amount) : ''}</span></div>`;
+}
+function wireRows(bills, rerenderFn) {
+  const bill = (id, due) => bills.find(b => b.bill_id === id && b.due === due);
+  view.querySelectorAll('[data-bill]').forEach(cb => cb.onchange = async () => {
+    const b = bill(+cb.dataset.bill, cb.dataset.due), paid = cb.checked;
+    const toggle = p => post('toggle_bill', { bill_id: b.bill_id, due: b.due, amount: b.amount, paid: p });
+    try { await toggle(paid); toast(`${b.name} ${paid ? 'paid' : 'unticked'}`, () => toggle(!paid)); } catch (e) { showError(e); }
+    rerenderFn().catch(showError);
+  });
+  view.querySelectorAll('[data-billrow]').forEach(row => onHold(row, () => {
+    const [id, due] = row.dataset.billrow.split('|'), b = bill(+id, due);
+    const set = amount => post('set_bill_amount', { bill_id: b.bill_id, due: b.due, amount, usual: b.usual ?? b.amount });
+    const actions = [{ label: '✎ Different amount this time…', run: () => amountPrompt(`${esc(b.name)} on ${fmt(b.due, { month: 'short', day: 'numeric' })}`,
+        `Just this charge. The usual price stays ${money(b.usual ?? b.amount)}.`, b.amount, set) }];
+    if (b.usual != null) actions.push({ label: `↩︎ Back to usual price (${money(b.usual)})`, run: async () => { await set(null); await rerenderFn(); } });
+    actionSheet(esc(b.name), actions);
+  }));
+  view.querySelectorAll('[data-event]').forEach(cb => cb.onchange = async () => {
+    const id = +cb.dataset.event, done = cb.checked, title = eventsCache[id]?.title || 'Event';
+    const set = d => post('toggle_event', { id, done: d });
+    try { await set(done); toast(`${title} ${done ? 'done' : 'unticked'}`, () => set(!done)); } catch (e) { showError(e); }
+    rerenderFn().catch(showError);
+  });
+  view.querySelectorAll('[data-editgoal]').forEach(el => el.onclick = async e => {
+    e.preventDefault(); await loadConfig();
+    const g = config.goals.find(x => x.id === +el.dataset.editgoal); if (g) goalDialog(g, rerenderFn);
+  });
+  view.querySelectorAll('[data-editevent]').forEach(el => el.onclick = e => {
+    e.preventDefault(); const ev = eventsCache[el.dataset.editevent]; if (ev) eventDialog(ev, rerenderFn);
+  });
+}
+
+// ---------------- Calendar ----------------
+function sizeCalendar() {
+  const cs = $('.calscreen'); if (!cs) return;
+  const top = $('header').offsetHeight, bottom = $('nav').offsetHeight;
+  cs.style.height = Math.max(420, window.innerHeight - top - bottom - 6) + 'px';
+}
+window.addEventListener('resize', sizeCalendar);
+
+async function renderCalendar(scrollToDay = false) {
+  const m = await get('/api/month?ym=' + state.month);
+  m.events.forEach(e => eventsCache[e.id] = e);
+  const first = parse(state.month + '-01');
+  const daysIn = new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate();
+  const lead = first.getDay();  // 0 = Sunday
+  const weeks = Math.ceil((lead + daysIn) / 7);
+  const by = {};
+  const day = d => (by[d] ??= { bills: [], events: [], payday: null });
+  m.bills.forEach(b => day(b.due).bills.push(b));
+  m.events.forEach(e => day(e.date).events.push(e));
+  m.paydays.forEach(p => day(p.date).payday = p);
+  m.goals.forEach(g => (day(g.due_date).goals ??= []).push(g));
+  const counted = m.bills.filter(b => !b.from_savings)
+    .concat(m.events.filter(e => e.in_bills && e.amount != null).map(e => ({ amount: e.amount, paid: e.date <= today() || e.done })));
+  const monthBills = counted.reduce((a, b) => a + b.amount, 0);
+  const paidBills = counted.filter(b => b.paid).reduce((a, b) => a + b.amount, 0);
+  const t = today();
+
+  let cells = '';
+  for (let i = 0; i < lead; i++) cells += '<div class="day out"></div>';
+  for (let n = 1; n <= daysIn; n++) {
+    const ds = `${state.month}-${String(n).padStart(2, '0')}`, x = by[ds] || { bills: [], events: [] };
+    cells += `<div class="day ${ds === t ? 'today' : ''} ${ds === state.selDay ? 'sel' : ''}" data-day="${ds}">
+      <div class="n">${n}</div>
+      ${x.payday ? `<div class="p">PAYDAY${x.payday.done === x.payday.of ? ' ✓' : ''}</div>` : ''}
+      ${(x.goals || []).map(g => `<div class="e ${g.due_date < t ? 'done' : ''}">🎯 ${esc(g.name)}</div>`).join('')}
+      ${x.events.map(e => `<div class="e ${e.done ? 'done' : ''}">${e.logo ? logo(e.logo, e.title, 'mini') : ''}${esc(e.title)}</div>`).join('')}
+      ${x.bills.length ? `<div class="icons">${x.bills.map(b => `<span class="${b.paid ? 'paid' : ''}" title="${esc(b.name)}">${logo(b.logo, b.name, 'calic')}</span>`).join('')}</div>` : ''}
+    </div>`;
+  }
+  const sel = state.selDay && state.selDay.startsWith(state.month) ? state.selDay : null;
+  const sx = sel ? (by[sel] || { bills: [], events: [] }) : null;
+  view.innerHTML = `
+    <div class="calscreen">
+      <div class="navbar"><button id="prev">‹</button><b id="monthTitle">${first.toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}</b><button id="next">›</button></div>
+      <div class="dows">${['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map(d => `<div>${d}</div>`).join('')}</div>
+      <div class="cal" id="calGrid" style="grid-template-rows:repeat(${weeks},1fr)">${cells}</div>
+      <div class="monthsum"><span>Bills this month <b style="color:var(--ink)">${money(monthBills)}</b></span><span>paid ${money(paidBills)} · ↓ tap a day</span></div>
+    </div>
+    <div id="dayDetail">
+    ${sel ? `
+      <h2>${fmt(sel, { weekday: 'long', month: 'long', day: 'numeric' })}</h2>
+      <div class="card">
+        ${sx.payday ? `<div class="row"><span class="grow" style="color:var(--pay);font-weight:700">PAYDAY</span><button class="btn" id="goPay">Open payday →</button></div>` : ''}
+        ${(sx.goals || []).map(g => `<div class="row" data-editgoal="${g.id}" style="cursor:pointer">${logo(g.logo, g.name)}
+          <span class="grow">${esc(g.name)}<div class="sub">Saved up across paydays · tap to edit</div>${noteHtml(g.note)}</span>
+          <span class="amt" style="color:var(--rent)">${money(g.amount)}</span></div>`).join('')}
+        ${sx.events.map(eventRow).join('')}
+        ${sx.bills.map(billRow).join('')}
+        ${!sx.payday && !sx.events.length && !sx.bills.length && !(sx.goals || []).length ? '<div class="muted">Nothing on this day.</div>' : ''}
+        <div class="actions" style="margin-top:10px"><button class="btn" id="addEv">+ Add event / one-off</button>
+          ${sel >= t ? '<button class="btn" id="addGoal">🎯 Save up for this day</button>' : ''}</div>
+      </div>` : ''}
+    </div>
+  `;
+  sizeCalendar();
+  const shift = k => { const d = new Date(first.getFullYear(), first.getMonth() + k, 1); state.month = iso(d).slice(0, 7); renderCalendar().catch(showError); };
+  $('#prev').onclick = () => shift(-1); $('#next').onclick = () => shift(1);
+  swipe($('#calGrid'), dir => shift(dir > 0 ? -1 : 1));
+  $('#monthTitle').onclick = () => { state.month = today().slice(0, 7); state.selDay = today(); renderCalendar(true).catch(showError); };
+  view.querySelectorAll('[data-day]').forEach(el => el.onclick = () => { state.selDay = el.dataset.day; renderCalendar(true).catch(showError); });
+  if (sel) {
+    $('#addEv').onclick = () => eventDialog({ date: sel }, renderCalendar);
+    if ($('#addGoal')) $('#addGoal').onclick = () => goalDialog({ due_date: sel }, renderCalendar);
+    if ($('#goPay')) $('#goPay').onclick = () => { state.payday = sel; state.follow = false; switchTab('payday'); };
+    wireRows(m.bills, renderCalendar);
+    if (scrollToDay) $('#dayDetail').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+}
+
+// paydays from the upcoming one up to (and including) a date — mirrors split_goal() on the server
+function paydaysUntil(due) {
+  const a = parse(config.settings.payday_anchor), step = +config.settings.payday_interval_days;
+  const k = Math.ceil(Math.round((parse(today()) - a) / 864e5) / step);
+  let p = new Date(a.getFullYear(), a.getMonth(), a.getDate() + k * step);
+  const first = iso(p), out = [], end = parse(due);
+  while (p <= end) { out.push(iso(p)); p = new Date(p.getFullYear(), p.getMonth(), p.getDate() + step); }
+  return out.length ? out : [first];
+}
+
+function goalDialog(g, rerenderFn) {
+  const saved = g.saved_before_upcoming || 0;
+  openDialog(`<h3>${g.id ? 'Edit ' + esc(g.name) : '🎯 Save up for something'}</h3>
+    <form class="edit" method="dialog">
+      <label>What is it?<input name="name" required value="${esc(g.name || '')}" placeholder="e.g. Concert tickets, weekend trip"></label>
+      <div class="two">
+        <label>Total cost<input name="amount" required inputmode="decimal" value="${g.amount ?? ''}" placeholder="$"></label>
+        <label>Need it by<input name="due_date" type="date" required value="${g.due_date || ''}"></label>
+      </div>
+      <label>Logo: website or emoji (optional)<input name="logo" autocapitalize="off" autocorrect="off" value="${esc(g.logo || '')}" placeholder="🎯"></label>
+      <label>Notes (optional)<textarea name="note" rows="2">${esc(g.note || '')}</textarea></label>
+      <div class="card" id="goalPreview" style="margin:0;font-size:.824rem"></div>
+      <div class="actions">
+        <button class="btn primary" value="save">Save</button>
+        <button class="btn" value="cancel" formnovalidate>Cancel</button>
+        ${g.id ? '<button class="btn danger" value="delete" formnovalidate>Delete</button>' : ''}
+      </div>
+    </form>`);
+  const form = $('form', dlg), preview = $('#goalPreview', dlg);
+  const update = () => {
+    const amt = num(form.amount.value), due = form.due_date.value;
+    if (!(amt > 0) || !due) { preview.innerHTML = '<span class="muted">Enter a cost and date to see how it splits across your paydays.</span>'; return; }
+    const ps = paydaysUntil(due), left = Math.max(0, amt - saved), per = left / ps.length;
+    preview.innerHTML = `<b>${money(per, 2)}</b> each payday × ${ps.length}
+      <div class="sub">${ps.length > 1 ? `${fmt(ps[0])} → ${fmt(ps.at(-1))}` : fmt(ps[0])} · saved to ${esc(config.accounts.find(a => a.id === config.goals_account)?.name || 'savings')} each payday</div>
+      ${saved ? `<div class="sub">${money(saved, 2)} already set aside on earlier paydays</div>` : ''}
+      ${due < today() ? '<div class="sub" style="color:var(--bill)">That date has already passed.</div>' : ''}`;
+  };
+  form.oninput = update; update();
+  dlg.onclose = async () => {
+    const f = new FormData(form);
+    try {
+      if (dlg.returnValue === 'save') {
+        await post('save_goal', { id: g.id, name: f.get('name'), amount: num(f.get('amount')), due_date: f.get('due_date'), logo: f.get('logo'), note: f.get('note') });
+      } else if (dlg.returnValue === 'delete' && confirm(`Delete ${g.name}? It will be removed from every payday.`)) {
+        await post('delete_goal', { id: g.id });
+      } else return;
+      await loadConfig(); await rerenderFn();
+    } catch (e) { showError(e); }
+  };
+}
+
+function eventDialog(ev, rerenderFn) {
+  openDialog(`<h3>${ev.id ? 'Edit' : 'Add'} event</h3>
+    <form class="edit" method="dialog">
+      <label>What<input name="title" required value="${esc(ev.title || '')}" placeholder="e.g. Karting, Pay rent, Concert tickets"></label>
+      <div class="two">
+        <label>Date<input name="date" type="date" required value="${ev.date}"></label>
+        <label>Amount (optional)<input name="amount" inputmode="decimal" value="${ev.amount ?? ''}" placeholder="$"></label>
+      </div>
+      <label>Logo: website or emoji (optional)<input name="logo" autocapitalize="off" autocorrect="off" value="${esc(ev.logo || '')}" placeholder="e.g. 🏎️ or ticketmaster.com"></label>
+      <label>Notes (optional)<textarea name="note" rows="2" placeholder="e.g. seat 14B, order #…">${esc(ev.note || '')}</textarea></label>
+      <label class="check"><input type="checkbox" name="in_bills" ${ev.in_bills ? 'checked' : ''}>
+        Add to Bills this one time (counts in that payday's total)</label>
+      <div class="actions">
+        <button class="btn primary" value="save">Save</button>
+        <button class="btn" value="cancel" formnovalidate>Cancel</button>
+        ${ev.id ? '<button class="btn danger" value="delete" formnovalidate>Delete</button>' : ''}
+      </div>
+    </form>`);
+  const ef = $('form', dlg);
+  ef.in_bills.onchange = () => { ef.amount.required = ef.in_bills.checked; };
+  ef.amount.required = ef.in_bills.checked;
+  dlg.onclose = async () => {
+    const f = new FormData(ef);
+    try {
+      if (dlg.returnValue === 'save') {
+        const amt = String(f.get('amount')).trim(), inBills = f.get('in_bills') === 'on';
+        if (inBills && amt === '') throw new Error('Add an amount to put it in Bills.');
+        await post('save_event', { id: ev.id, title: f.get('title'), date: f.get('date'), amount: amt === '' ? null : num(amt), in_bills: inBills, logo: f.get('logo'), note: f.get('note') });
+      } else if (dlg.returnValue === 'delete' && confirm('Delete this event?')) {
+        await post('delete_event', { id: ev.id });
+      } else return;
+      await rerenderFn();
+    } catch (e) { showError(e); }
+  };
+}
+
+// ---------------- Bills ----------------
+const monthly = bills => bills.filter(b => !b.from_savings).reduce((a, b) => a + b.amount / (b.interval_months || 1), 0);
+
+async function renderBills() {
+  await loadConfig();
+  const bills = config.bills;
+  const perPay = config.transfers.reduce((a, t) => a + t.amount, 0);
+  const acctTag = id => { const a = config.accounts.find(a => a.id === id); return a ? logo(a.logo, a.name, 'tiny') + esc(a.name) : '—'; };
+  const goals = config.goals.filter(g => !g.finished);
+  let groups;
+  if (state.sort === 'price') groups = [['all', [...bills].sort((a, b) => b.amount / (b.interval_months || 1) - a.amount / (a.interval_months || 1))]];
+  else if (state.sort === 'category') {
+    const by = {};
+    bills.forEach(b => (by[b.from_savings ? 'paid from savings' : b.category] ??= []).push(b));
+    groups = Object.entries(by).sort(([a, x], [b, y]) =>
+      (a === 'paid from savings') !== (b === 'paid from savings') ? (a === 'paid from savings' ? 1 : -1) : monthly(y) - monthly(x));
+  } else groups = [['all', bills]];
+
+  const billRowB = b => {
+    const h = b.history, changed = !b.from_savings && h.length > 1 && h.at(-1).amount !== h.at(-2).amount;
+    return `<div class="row" data-editbill="${b.id}" style="cursor:pointer">
+      ${logo(b.logo, b.name, 'big')}
+      <span class="grow">${esc(b.name)}<div class="sub">${ordinal(b.day)}${state.sort === 'category' ? '' : ` · ${b.from_savings ? 'paid from savings' : esc(b.category)}`}${b.interval_months > 1 ? ` · every ${b.interval_months} months` : ''}${b.remind ? ' · 🔔' : ''}</div></span>
+      ${changed ? `<span class="pill up">was ${money(h.at(-2).amount)}</span>` : ''}
+      <span class="amt">${b.amount ? money(b.amount) : '—'}</span></div>`;
+  };
+  view.innerHTML = `
+    <h2>Bills · ${money(monthly(bills), 2)}/mo
+      <span class="right"><select id="sort" aria-label="Sort bills">
+        ${['date', 'price', 'category'].map(s => `<option value="${s}" ${state.sort === s ? 'selected' : ''}>Sort: ${catName(s)}</option>`).join('')}
+      </select></span></h2>
+    ${groups.map(([name, list], i) => `<div class="card">
+      ${state.sort === 'category'
+        ? `<div class="row" style="padding-top:0"><b class="grow">${esc(catName(name))}</b><span class="small muted amt">${money(monthly(list), 2)}/mo</span></div>`
+        : '<div class="small muted" style="padding-bottom:6px">Tap a bill to change its price, date, logo or reminder.</div>'}
+      ${list.map(billRowB).join('')}
+      ${i === groups.length - 1 ? '<div class="actions" style="margin-top:10px"><button class="btn" id="newBill">+ Add bill</button></div>' : ''}
+    </div>`).join('')}
+
+    <h2>Saving up for</h2>
+    <div class="card">
+      ${goals.map(g => `<div class="row" data-editgoal="${g.id}" style="cursor:pointer">
+        ${logo(g.logo || '🎯', g.name, 'big')}
+        <span class="grow">${esc(g.name)}<div class="sub">by ${fmt(g.due_date)} · ${money(g.per_payday, 2)} × ${g.paydays} paydays · ${g.paydays_done} done</div>${noteHtml(g.note)}</span>
+        <span class="amt">${money(g.amount)}</span></div>`).join('') || '<div class="small muted">Nothing yet. Add a big one-off and it gets split across your paydays, alongside your regular transfers.</div>'}
+      <div class="actions" style="margin-top:10px"><button class="btn" id="newGoal">🎯 Save up for something</button></div>
+    </div>
+
+    <h2>Every payday · ${money(perPay)} + bills</h2>
+    <div class="card">
+      ${config.transfers.map(t => `<div class="row" data-edittr="${t.id}" style="cursor:pointer">
+        ${logo(t.logo, t.name, 'big')}
+        <span class="grow">${esc(t.name)}<div class="sub">→ ${acctTag(t.account_id)}</div></span>
+        <span class="amt">${money(t.amount)}</span></div>`).join('')}
+      <div class="row">${logo('🧾', 'Bills', 'big')}<span class="grow">Bills<div class="sub">→ ${acctTag(+config.settings.bills_account)} · whatever's due before the next payday</div></span></div>
+      <div class="actions" style="margin-top:10px"><button class="btn" id="newTr">+ Add payday transfer</button></div>
+    </div>
+  `;
+  $('#sort').onchange = e => { state.sort = e.target.value; try { localStorage.setItem('billSort', state.sort); } catch {} renderBills().catch(showError); };
+  view.querySelectorAll('[data-editbill]').forEach(r => r.onclick = () => billDialog(config.bills.find(b => b.id === +r.dataset.editbill)));
+  view.querySelectorAll('[data-edittr]').forEach(r => r.onclick = () => transferDialog(config.transfers.find(t => t.id === +r.dataset.edittr)));
+  $('#newBill').onclick = () => billDialog({});
+  $('#newGoal').onclick = () => goalDialog({}, renderBills);
+  $('#newTr').onclick = () => transferDialog({});
+  wireRows([], renderBills);
+}
+const ordinal = n => n + ((n % 100 >= 11 && n % 100 <= 13) ? 'th' : ({ 1: 'st', 2: 'nd', 3: 'rd' }[n % 10] || 'th'));
+const acctOptions = sel => config.accounts.map(a => `<option value="${a.id}" ${a.id === sel ? 'selected' : ''}>${esc(a.name)}</option>`).join('');
+
+// ---------------- Settings (⚙︎ on the Bills tab) ----------------
+async function settingsDialog() {
+  await loadConfig();
+  const theme = (() => { try { return localStorage.getItem('theme') || 'system'; } catch { return 'system'; } })();
+  const feed = `webcal://${location.host}/payday.ics`;
+  openDialog(`<h3>Settings</h3>
+    <form class="edit" id="settingsForm" onsubmit="return false">
+      <h4>Appearance</h4>
+      <div class="seg" id="themeSeg">${['system', 'light', 'dark'].map(t => `<button type="button" data-theme-pick="${t}" class="${theme === t ? 'on' : ''}">${catName(t)}</button>`).join('')}</div>
+      <div class="small muted">System follows your device's light/dark setting. Saved on this device.</div>
+
+      <h4>Paydays</h4>
+      <div class="two">
+        <label>A known payday<input type="date" name="payday_anchor" value="${config.settings.payday_anchor}"></label>
+        <label>Days between paydays<input name="payday_interval_days" inputmode="numeric" value="${config.settings.payday_interval_days}"></label>
+      </div>
+      <div class="two">
+        <label>Bill money goes to<select name="bills_account">${acctOptions(+config.settings.bills_account)}</select></label>
+        <label>Save-up money goes to<select name="goals_account">${acctOptions(config.goals_account)}</select></label>
+      </div>
+
+      <h4>Reminders</h4>
+      <label class="check"><input type="checkbox" name="notify_payday" ${config.reminders.payday ? 'checked' : ''}> Payday tomorrow (with how much goes to each account)</label>
+      <label>Reminder time<input type="time" name="notify_time" value="${config.reminders.time}"></label>
+      <div class="small muted">Bill reminders are turned on in each bill. Reminders arrive through a calendar your iPhone subscribes to, once:
+        Settings → Calendar → Accounts → Add Account → Other → Add Subscribed Calendar, and paste:</div>
+      <code class="url" id="feedUrl">${feed}</code>
+      <div class="actions"><button type="button" class="btn" id="copyFeed">Copy link</button></div>
+
+      <h4>Backup</h4>
+      <div class="actions">
+        <a class="btn" href="/api/backup" download>⬇︎ Download backup</a>
+        <label class="btn">↺ Restore from a backup…<input type="file" id="restoreFile" hidden></label>
+      </div>
+      <div class="small muted">Save a backup somewhere safe, like iCloud Drive. The Mac also keeps a daily copy for 14 days in the app's backups folder.</div>
+      <div class="small" id="settingsMsg"></div>
+
+      <div class="actions" style="margin-top:8px"><button type="button" class="btn primary" id="doneSettings">Done</button></div>
+      <div class="small muted">Payday web · v2.0</div>
+    </form>`);
+  const f = $('#settingsForm', dlg), msg = t => $('#settingsMsg', dlg).textContent = t;
+  dlg.querySelectorAll('[data-theme-pick]').forEach(b => b.onclick = () => {
+    const t = b.dataset.themePick;
+    try { t === 'system' ? localStorage.removeItem('theme') : localStorage.setItem('theme', t); } catch {}
+    applyTheme();
+    dlg.querySelectorAll('[data-theme-pick]').forEach(x => x.classList.toggle('on', x === b));
+  });
+  const saveSettings = () => post('save_settings', { payday_anchor: f.payday_anchor.value, payday_interval_days: f.payday_interval_days.value,
+    bills_account: f.bills_account.value, goals_account: f.goals_account.value }).then(() => msg('Saved ✓')).catch(showError);
+  ['payday_anchor', 'payday_interval_days', 'bills_account', 'goals_account'].forEach(n => f[n].onchange = saveSettings);
+  const saveReminders = () => post('save_reminders', { payday: f.notify_payday.checked, time: f.notify_time.value }).then(() => msg('Saved ✓')).catch(showError);
+  f.notify_payday.onchange = saveReminders; f.notify_time.onchange = saveReminders;
+  $('#copyFeed', dlg).onclick = async () => { try { await navigator.clipboard.writeText(feed); msg('Link copied ✓'); } catch { msg('Select the link above and copy it.'); } };
+  $('#restoreFile', dlg).onchange = async e => {
+    const file = e.target.files[0]; if (!file) return;
+    if (!confirm('Replace everything with this backup? Today\'s data is kept as a backup first.')) return;
+    try {
+      const r = await fetch('/api/restore', { method: 'POST', body: file });
+      const j = await r.json(); if (!r.ok) throw new Error(j.error || r.statusText);
+      msg('Restored ✓'); state.payday = null;
+    } catch (err) { msg(err.message); }
+  };
+  $('#doneSettings', dlg).onclick = () => dlg.close();
+  dlg.onclose = () => { loadConfig().then(rerender).catch(showError); };
+}
+
+function billDialog(b) {
+  const cats = [...new Set(['subscription', 'streaming', 'ai', 'car', 'services', 'shopping', 'health', ...config.bills.map(x => x.category)])];
+  openDialog(`<h3>${b.id ? 'Edit ' + esc(b.name) : 'Add bill'}</h3>
+    <form class="edit" method="dialog">
+      <label>Name<input name="name" required value="${esc(b.name || '')}"></label>
+      <div class="two">
+        <label>Price<input name="amount" required inputmode="decimal" value="${b.amount ?? ''}"></label>
+        <label>Day of month<input name="day" required inputmode="numeric" value="${b.day ?? ''}"></label>
+      </div>
+      <div class="two">
+        <label>${b.id ? 'New price starts' : 'First charge on/after'}<input type="date" name="when" value="${today()}"></label>
+        <label>Every N months<input name="interval_months" inputmode="numeric" value="${b.interval_months ?? 1}"></label>
+      </div>
+      <div class="two">
+        <label>Category<select name="category">${cats.map(c => `<option value="${esc(c)}" ${c === (b.category || 'subscription') ? 'selected' : ''}>${esc(catName(c))}</option>`).join('')}</select></label>
+        <label>Logo: website or emoji<input name="logo" autocapitalize="off" autocorrect="off" value="${esc(b.logo || '')}" placeholder="e.g. peacocktv.com"></label>
+      </div>
+      <label class="check"><input type="checkbox" name="from_savings" ${b.from_savings ? 'checked' : ''}>
+        Paid from savings (a payday transfer already covers it, so don't add it to Bills)</label>
+      <label class="check"><input type="checkbox" name="remind" ${b.remind ? 'checked' : ''}>
+        🔔 Remind me the day before (time is in Settings ⚙︎)</label>
+      ${b.history && b.history.length > 1 ? `<div class="small muted">Price history: ${b.history.map(h => `${money(h.amount)} from ${fmt(h.from, { month: 'short', day: 'numeric', year: 'numeric' })}`).join(' → ')}</div>` : ''}
+      <div class="actions">
+        <button class="btn primary" value="save">Save</button>
+        <button class="btn" value="cancel" formnovalidate>Cancel</button>
+        ${b.id ? '<button class="btn danger" value="cancelbill" formnovalidate>Cancel subscription</button>' : ''}
+      </div>
+    </form>`);
+  dlg.onclose = async () => {
+    const f = new FormData($('form', dlg));
+    try {
+      if (dlg.returnValue === 'save') {
+        await post('save_bill', { id: b.id, name: f.get('name'), amount: num(f.get('amount')), day: +f.get('day'),
+          interval_months: +f.get('interval_months') || 1, category: f.get('category'), logo: f.get('logo'),
+          from_savings: f.get('from_savings') === 'on', remind: f.get('remind') === 'on', effective_from: f.get('when') });
+      } else if (dlg.returnValue === 'cancelbill') {
+        if (!confirm(`Cancel ${b.name}? It stays in your history but stops appearing after today.`)) return;
+        await post('cancel_bill', { id: b.id });
+      } else return;
+      await renderBills();
+    } catch (e) { showError(e); }
+  };
+}
+
+function transferDialog(t) {
+  openDialog(`<h3>${t.id ? 'Edit' : 'Add'} payday transfer</h3>
+    <form class="edit" method="dialog">
+      <label>Name<input name="name" required value="${esc(t.name || '')}"></label>
+      <div class="two">
+        <label>Amount each payday<input name="amount" required inputmode="decimal" value="${t.amount ?? ''}"></label>
+        <label>Goes to<select name="account_id">${acctOptions(t.account_id)}</select></label>
+      </div>
+      <label>Logo: website or emoji<input name="logo" autocapitalize="off" autocorrect="off" value="${esc(t.logo || '')}" placeholder="e.g. 🏠"></label>
+      <div class="small muted">Changes apply to paydays you haven't ticked yet.</div>
+      <div class="actions">
+        <button class="btn primary" value="save">Save</button>
+        <button class="btn" value="cancel" formnovalidate>Cancel</button>
+        ${t.id ? '<button class="btn danger" value="remove" formnovalidate>Stop this transfer</button>' : ''}
+      </div>
+    </form>`);
+  dlg.onclose = async () => {
+    const f = new FormData($('form', dlg));
+    try {
+      if (dlg.returnValue === 'save') await post('save_transfer', { id: t.id, name: f.get('name'), amount: num(f.get('amount')), account_id: +f.get('account_id'), logo: f.get('logo') });
+      else if (dlg.returnValue === 'remove' && confirm('Stop this payday transfer?')) await post('remove_transfer', { id: t.id });
+      else return;
+      await renderBills();
+    } catch (e) { showError(e); }
+  };
+}
+
+// ---------------- Year ----------------
+async function renderYear() {
+  const y = await get('/api/year?y=' + state.year);
+  const spend = y.months.map(m => m.bills + m.one_offs);
+  const max = Math.max(...spend, 1);
+  const mon = i => new Date(2000, i, 1).toLocaleDateString('en-US', { month: 'short' });
+  const tot = k => y.months.reduce((a, m) => a + m[k], 0);
+  view.innerHTML = `
+    <div class="navbar"><button id="prev">‹</button><b>${y.year}</b><button id="next">›</button></div>
+    <div class="card" style="text-align:center;padding:12px">
+      <div class="muted small">Bills right now</div>
+      <div style="font-size:2.118rem;font-weight:700;font-variant-numeric:tabular-nums">${money(y.monthly_run_rate, 2)}<span class="muted" style="font-size:.941rem;font-weight:400">/mo</span></div>
+      <div class="muted small">${money(Math.round(y.monthly_run_rate * 12), 0)} a year</div>
+    </div>
+    <h2>Bills + one-offs by month</h2>
+    <div class="card">
+      <div class="bars">${spend.map((v, i) => `<div class="col"><div class="tip">${mon(i)}: ${money(v, 2)}</div>
+        <div class="bar" style="height:${(v / max * 100).toFixed(1)}%"></div></div>`).join('')}</div>
+      <div class="xlab">${spend.map((_, i) => `<div>${mon(i)[0]}</div>`).join('')}</div>
+      <div class="small muted" style="margin-top:6px">Tracking in the app starts Oct 2026. Tap a bar for the amount.</div>
+    </div>
+    <h2>Price changes</h2>
+    <div class="card">${y.price_changes.length ? y.price_changes.map(c => `<div class="row">
+        ${logo(c.logo, c.name)}
+        <span class="grow">${esc(c.name)}<div class="sub">${fmt(c.date, { month: 'short', day: 'numeric', year: 'numeric' })}</div></span>
+        ${c.pct != null ? `<span class="pill ${c.pct > 0 ? 'up' : ''}">${c.pct > 0 ? '+' : ''}${c.pct}%</span>` : ''}<span class="amt">${money(c.from)} → ${money(c.to)}</span></div>`).join('')
+      : '<div class="muted">No price changes recorded.</div>'}</div>
+    <h2>Table</h2>
+    <div class="card"><table>
+      <tr><th>Month</th><th>Bills</th><th>One-offs</th><th>Moved</th></tr>
+      ${y.months.map((m, i) => `<tr><td>${mon(i)}</td><td>${money(m.bills, 2)}</td><td>${money(m.one_offs, 2)}</td><td>${money(m.set_aside, 2)}</td></tr>`).join('')}
+      <tr><th>Total</th><th>${money(tot('bills'), 2)}</th><th>${money(tot('one_offs'), 2)}</th><th>${money(tot('set_aside'), 2)}</th></tr>
+    </table></div>
+  `;
+  $('#prev').onclick = () => { state.year--; renderYear().catch(showError); };
+  $('#next').onclick = () => { state.year++; renderYear().catch(showError); };
+}
+
+// ---------------- tabs ----------------
+const tabs = { payday: renderPayday, calendar: renderCalendar, bills: renderBills, year: renderYear };
+async function switchTab(t) {
+  state.tab = t;
+  document.querySelectorAll('nav button').forEach(b => b.classList.toggle('on', b.dataset.tab === t));
+  $('#todayBtn').hidden = true;
+  $('#gearBtn').hidden = t !== 'bills';
+  $('#toast').hidden = true;
+  try { if (!config) await loadConfig(); await tabs[t](); window.scrollTo(0, 0); } catch (e) { showError(e); }
+}
+// tapping a tab (even the one you're on) goes back to today
+document.querySelectorAll('nav button').forEach(b => b.onclick = () => {
+  if (b.dataset.tab === 'payday') { state.payday = null; state.follow = true; }
+  if (b.dataset.tab === 'calendar') { state.month = today().slice(0, 7); state.selDay = null; }
+  switchTab(b.dataset.tab);
+});
+$('#todayBtn').onclick = () => { state.payday = null; state.follow = true; switchTab('payday'); };
+$('#gearBtn').onclick = () => settingsDialog().catch(showError);
+// coming back to the app later (e.g. from the Home Screen) shows today's numbers
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden && state.tab === 'payday') { if (state.follow) state.payday = null; renderPayday().catch(showError); }
+});
+const startTab = new URLSearchParams(location.search).get('tab');
+switchTab(tabs[startTab] ? startTab : 'payday');
+</script>
+</body>
+</html>

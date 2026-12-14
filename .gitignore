@@ -1,0 +1,8 @@
+*.db*
+*.sqlite*
+backups/
+__pycache__/
+.DS_Store
+static/logos/
+*.log
+.env*
